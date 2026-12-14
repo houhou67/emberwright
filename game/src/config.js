@@ -16,18 +16,19 @@ export const MAP = [
 ];
 
 export const PALETTE = {
-  groundA: '#241d1a',
-  groundB: '#2b2320',
-  rubble: '#100c0b',
-  rubbleRim: '#3c2f28',
-  gridLine: 'rgba(255, 226, 190, 0.06)',
-  moveTile: 'rgba(122, 214, 255, 0.20)',
-  moveRim: 'rgba(122, 214, 255, 0.55)',
-  attackRim: 'rgba(255, 110, 96, 0.85)',
+  groundA: '#2b211c',
+  groundB: '#352823',
+  rubble: '#150f0d',
+  rubbleRim: '#4c382c',
+  gridLine: 'rgba(255, 226, 190, 0.07)',
+  moveTile: 'rgba(122, 214, 255, 0.22)',
+  moveRim: 'rgba(122, 214, 255, 0.60)',
+  attackRim: 'rgba(255, 110, 96, 0.90)',
   pathDot: 'rgba(255, 236, 205, 0.75)',
   ink: '#f3ece2',
   dim: 'rgba(243, 236, 226, 0.55)',
   shadow: 'rgba(0, 0, 0, 0.45)',
+  selectRing: 'rgba(255, 240, 214, 0.9)',
 };
 
 // initiative decides the turn order the queue shows; a higher number acts earlier.

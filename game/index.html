@@ -64,6 +64,13 @@
     font: 11px/1 ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px;
     background: #2c2521; border: 1px solid var(--line); color: var(--ink);
   }
+  #end-turn {
+    padding: 10px 12px; border-radius: 8px; cursor: pointer; font: inherit;
+    font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: #1a1210;
+    background: linear-gradient(180deg, #ffd9a8, #e6b47c); border: 1px solid #bb8b52;
+  }
+  #end-turn:hover { filter: brightness(1.07); }
+  #end-turn:active { transform: translateY(1px); }
   footer#banner {
     margin-top: 14px; padding: 12px 16px; border-radius: 10px; text-align: center;
     border: 1px solid var(--line); background: #221c19; letter-spacing: .06em;
@@ -99,8 +106,10 @@
         </div>
         <div id="hint">
           Click a unit of yours, then a lit tile to step. An enemy ringed in red is in reach — click it to strike.
-          <kbd>Space</kbd> ends your turn, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> picks a unit, <kbd>R</kbd> restarts.
+          A kindler mends a wounded ally within reach instead. <kbd>Space</kbd> or the button below ends your turn,
+          <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> picks a unit, <kbd>R</kbd> restarts.
         </div>
+        <button id="end-turn" type="button">End turn</button>
       </aside>
     </main>
     <footer id="banner" hidden></footer>

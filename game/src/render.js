@@ -24,9 +24,29 @@ function drawGround(ctx, game) {
         ctx.fillStyle = PALETTE.rubbleRim;
         roundRect(ctx, x * TILE + 10, y * TILE + 12, TILE - 20, TILE - 24, 8);
         ctx.fill();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
         roundRect(ctx, x * TILE + 18, y * TILE + 24, TILE - 40, TILE - 48, 6);
         ctx.fill();
+        // two cracks, so the rubble reads as broken wall rather than a grey box
+        ctx.strokeStyle = 'rgba(255, 226, 190, 0.10)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x * TILE + 26, y * TILE + 30);
+        ctx.lineTo(x * TILE + 46, y * TILE + 58);
+        ctx.lineTo(x * TILE + 38, y * TILE + 74);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x * TILE + 66, y * TILE + 34);
+        ctx.lineTo(x * TILE + 58, y * TILE + 62);
+        ctx.stroke();
+      } else {
+        // a few darker grits per tile, fixed by position, so the ground is not a flat slab
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+        for (let i = 0; i < 3; i += 1) {
+          const gx = x * TILE + ((x * 37 + y * 61 + i * 53) % (TILE - 16)) + 8;
+          const gy = y * TILE + ((x * 71 + y * 29 + i * 41) % (TILE - 16)) + 8;
+          ctx.fillRect(gx, gy, 3, 3);
+        }
       }
     }
   }
@@ -92,7 +112,7 @@ function drawTargetRings(ctx, targets, time) {
   }
 }
 
-function drawUnit(ctx, unit, { active, time }) {
+function drawUnit(ctx, unit, { active, selected, time }) {
   const cx = unit.x * TILE + TILE / 2;
   const cy = unit.y * TILE + TILE / 2;
   const flash = unit.flashUntil > time;
@@ -101,6 +121,16 @@ function drawUnit(ctx, unit, { active, time }) {
   ctx.beginPath();
   ctx.ellipse(cx, cy + 28, 26, 9, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (selected) {
+    ctx.strokeStyle = PALETTE.selectRing;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 35, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   if (active) {
     const pulse = 0.5 + 0.5 * Math.sin(time / 260);
@@ -155,17 +185,78 @@ function drawParticles(ctx, particles) {
   ctx.globalAlpha = 1;
 }
 
+// Where a unit fell: a dim disc and a cross, so the board keeps the story of the fight.
+function drawFallen(ctx, game) {
+  for (const unit of game.units) {
+    if (unit.alive) continue;
+    const cx = unit.x * TILE + TILE / 2;
+    const cy = unit.y * TILE + TILE / 2;
+    ctx.fillStyle = 'rgba(10, 6, 5, 0.55)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexAlpha(unit.color, 0.35);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy - 9);
+    ctx.lineTo(cx + 9, cy + 9);
+    ctx.moveTo(cx + 9, cy - 9);
+    ctx.lineTo(cx - 9, cy + 9);
+    ctx.stroke();
+  }
+}
+
+function hexAlpha(hex, alpha) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// Damage and mend numbers, drifting up and fading: a still screenshot still shows the fight landing.
+function drawFloaters(ctx, floaters, time) {
+  for (const f of floaters) {
+    const lift = 1 - f.life / f.ttl;
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life / f.ttl + 0.15));
+    ctx.fillStyle = f.color;
+    ctx.font = '700 26px "Iowan Old Style", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.lineWidth = 4;
+    const y = f.y - lift * 34;
+    ctx.strokeText(f.text, f.x, y);
+    ctx.fillText(f.text, f.x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function pushFloater(floaters, x, y, text, color, life = 900) {
+  floaters.push({ x, y, text, color, life, ttl: life });
+}
+
+export function stepFloaters(floaters, dt) {
+  for (let i = floaters.length - 1; i >= 0; i -= 1) {
+    floaters[i].life -= dt;
+    if (floaters[i].life <= 0) floaters.splice(i, 1);
+  }
+}
+
 export function draw(ctx, game, view) {
-  const { time = 0, hover = null, reach = null, targets = null, particles = [], selected = null } = view;
+  const { time = 0, hover = null, reach = null, targets = null, particles = [], floaters = [], selected = null } = view;
   ctx.clearRect(0, 0, COLS * TILE, ROWS * TILE);
   drawGround(ctx, game);
+  drawFallen(ctx, game);
   drawReach(ctx, reach, hover ? game.pathTo(selected, hover.x, hover.y) : null);
   drawTargetRings(ctx, targets, time);
   for (const unit of game.units) {
     if (!unit.alive) continue;
-    drawUnit(ctx, unit, { active: unit.id === game.activeUnit?.id && !game.finished, time });
+    const isSelected = selected !== null && unit.id === selected.id;
+    drawUnit(ctx, unit, { active: unit.id === game.activeUnit?.id && !game.finished, selected: isSelected, time });
   }
   drawParticles(ctx, particles);
+  drawFloaters(ctx, floaters, time);
   // a soft vignette so the board sits in the page rather than floating on it
   const vignette = ctx.createRadialGradient(
     (COLS * TILE) / 2, (ROWS * TILE) / 2, (COLS * TILE) * 0.28,

@@ -2,7 +2,7 @@
 
 import { TILE, COLS, ROWS, ENEMY_TURN_DELAY_MS } from './config.js';
 import { Game } from './world.js';
-import { draw, spawnBurst, stepParticles } from './render.js';
+import { draw, spawnBurst, stepParticles, pushFloater, stepFloaters } from './render.js';
 import { mulberry32, seedFromQuery } from './random.js';
 import { applyShot } from './shots.js';
 import { sfx } from './audio.js';
@@ -21,6 +21,7 @@ const el = {
   alive: document.getElementById('st-alive'),
   foes: document.getElementById('st-foes'),
   banner: document.getElementById('banner'),
+  endTurn: document.getElementById('end-turn'),
 };
 
 const seed = seedFromQuery(location.search, 7);
@@ -32,6 +33,7 @@ let selectedId = null;
 let showReach = false;
 let hover = null;
 let particles = [];
+let floaters = [];
 let frozen = false;
 let turn = { moved: false, acted: false };
 let pending = null;
@@ -91,7 +93,7 @@ function highlights() {
 function drawFrame(now) {
   const time = frozen ? 0 : now - startedAt;
   const { reach, targets } = highlights();
-  draw(ctx, game, { time, hover, reach, targets, particles, selected: selected() });
+  draw(ctx, game, { time, hover, reach, targets, particles, floaters, selected: selected() });
 }
 
 function loop(now) {
@@ -99,6 +101,7 @@ function loop(now) {
   const dt = Math.min(48, now - (loop.last ?? now));
   loop.last = now;
   stepParticles(particles, dt);
+  stepFloaters(floaters, dt);
   drawFrame(now);
   requestAnimationFrame(loop);
 }
@@ -117,6 +120,7 @@ function enemiesAct() {
     if (hit) {
       sfx.hit();
       spawnBurst(particles, target.x * TILE + TILE / 2, target.y * TILE + TILE / 2, target.color, rng, 10);
+      pushFloater(floaters, target.x * TILE + TILE / 2, target.y * TILE + TILE / 2 - 12, `-${hit.damage}`, '#ff9d90');
       if (hit.killed) sfx.fall();
     }
   }
@@ -173,6 +177,24 @@ function onCanvasClick(event) {
   const occupant = game.unitAt(spot.x, spot.y);
 
   if (occupant && occupant.isPlayer) {
+    const canMend =
+      selectedId === active.id &&
+      active.mend > 0 &&
+      occupant.id !== active.id &&
+      game.distance(active, occupant) <= active.range &&
+      occupant.hp < occupant.maxHp &&
+      !turn.acted;
+    if (canMend) {
+      const healed = game.mend(active, occupant);
+      if (healed) {
+        turn.acted = true;
+        sfx.mend();
+        pushFloater(floaters, occupant.x * TILE + TILE / 2, occupant.y * TILE + TILE / 2 - 12, `+${healed.healed}`, '#a8f0b6');
+        syncHud();
+        finishTurn();
+      }
+      return;
+    }
     selectUnit(occupant);
     return;
   }
@@ -185,6 +207,7 @@ function onCanvasClick(event) {
         turn.acted = true;
         sfx.hit();
         spawnBurst(particles, occupant.x * TILE + TILE / 2, occupant.y * TILE + TILE / 2, occupant.color, rng, 14);
+        pushFloater(floaters, occupant.x * TILE + TILE / 2, occupant.y * TILE + TILE / 2 - 12, `-${hit.damage}`, '#ffd9a8');
         if (hit.killed) sfx.fall();
         syncHud();
         finishTurn();
@@ -234,6 +257,7 @@ function restart() {
   showReach = false;
   hover = null;
   particles = [];
+  floaters = [];
   turn = { moved: false, acted: false };
   startedAt = performance.now();
   syncHud();
@@ -248,12 +272,24 @@ function boot() {
   selectedId = preset.selectedId;
   showReach = preset.showReach;
   frozen = preset.frozen;
+  floaters = (preset.floaters ?? []).map((f) => ({ ...f }));
   startedAt = performance.now();
   if (!selectedId) selectedId = game.activeUnit?.id ?? null;
   syncHud();
   canvas.addEventListener('click', onCanvasClick);
   canvas.addEventListener('mousemove', onCanvasMove);
   window.addEventListener('keydown', onKey);
+  el.endTurn?.addEventListener('click', () => {
+    if (!game.finished && game.activeUnit?.isPlayer) finishTurn();
+  });
+  if (new URLSearchParams(location.search).get('debug') === '1') {
+    // a read-only window into the state, for tests and for anyone curious in the console
+    globalThis.__emberwright = {
+      state: () => game.state(),
+      units: () => game.units.map((u) => ({ id: u.id, type: u.type, x: u.x, y: u.y, hp: u.hp, alive: u.alive })),
+      outcome: () => game.outcome,
+    };
+  }
   if (frozen) {
     drawFrame(0);
     return;

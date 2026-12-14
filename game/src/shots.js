@@ -1,7 +1,7 @@
 // Screenshot presets: ?shot=start|play|end&seed=N puts the game in a fixed, repeatable state so the
 // three pictures are taken from a page that renders exactly the same way every time.
 
-import { DEPLOYMENT } from './config.js';
+import { DEPLOYMENT, TILE } from './config.js';
 
 const find = (game, type, index = 0) => game.units.filter((u) => u.type === type)[index] ?? null;
 
@@ -51,7 +51,13 @@ export function applyShot(game, shot) {
     game.rebuildOrder();
     game.turnIndex = Math.max(0, game.order.findIndex((u) => u.id === warden?.id));
     game.lastWord = 'The line has the rust pinned against the rubble.';
-    return { selectedId: warden?.id ?? null, showReach: true, frozen: true };
+    return {
+      selectedId: warden?.id ?? null,
+      showReach: true,
+      frozen: true,
+      // the wound the warden just dealt, caught mid-drift so the still picture reads as a fight
+      floaters: [{ x: TILE * 5.5, y: TILE * 3.5 - 58, text: '-3', color: '#ffd9a8', life: 520, ttl: 900 }],
+    };
   }
 
   if (shot === 'end') {

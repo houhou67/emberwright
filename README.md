@@ -22,6 +22,15 @@ the rust, a visible turn order, and a map that ends when one side is gone.
 node serve.ts --port 8080    # then open http://localhost:8080
 ```
 
+## Tests
+
+```bash
+node test-run.mjs      # the rules: movement, reach, the turn order, a settled map
+node test-browser.mjs  # the page itself, over the DevTools protocol (needs serve.ts on 8099)
+```
+
+`?debug=1` on the page exposes `window.__emberwright` with the current state, which the browser test reads.
+
 ## Hand it in
 
 `main.ts` copies `game/` and `screenshots/` to `/output` and writes `dossier.json` with the kit's
