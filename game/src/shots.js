@@ -56,7 +56,7 @@ export function applyShot(game, shot) {
       showReach: true,
       frozen: true,
       // the wound the warden just dealt, caught mid-drift so the still picture reads as a fight
-      floaters: [{ x: TILE * 5.5, y: TILE * 3.5 - 58, text: '-3', color: '#ffd9a8', life: 520, ttl: 900 }],
+      floaters: [{ x: TILE * 5.5 + 36, y: TILE * 3.5 - 58, text: '-3', color: '#ffd9a8', life: 520, ttl: 900 }],
     };
   }
 
