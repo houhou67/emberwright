@@ -24,6 +24,7 @@ export class Unit {
     this.name = bp.name;
     this.glyph = bp.glyph;
     this.color = bp.color;
+    this.blurb = bp.blurb;
     this.mend = bp.mend ?? 0;
     this.alive = true;
     this.flashUntil = 0;

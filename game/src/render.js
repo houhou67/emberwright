@@ -244,8 +244,10 @@ export function stepFloaters(floaters, dt) {
 }
 
 export function draw(ctx, game, view) {
-  const { time = 0, hover = null, reach = null, targets = null, particles = [], floaters = [], selected = null } = view;
+  const { time = 0, hover = null, reach = null, targets = null, particles = [], floaters = [], selected = null, shake = null } = view;
   ctx.clearRect(0, 0, COLS * TILE, ROWS * TILE);
+  ctx.save();
+  if (shake) ctx.translate(shake.x, shake.y);
   drawGround(ctx, game);
   drawFallen(ctx, game);
   drawReach(ctx, reach, hover ? game.pathTo(selected, hover.x, hover.y) : null);
@@ -270,6 +272,7 @@ export function draw(ctx, game, view) {
     ctx.fillStyle = game.outcome.result === 'win' ? 'rgba(70, 140, 90, 0.18)' : 'rgba(150, 50, 50, 0.20)';
     ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
   }
+  ctx.restore();
 }
 
 export function spawnBurst(particles, x, y, color, rng, count = 12) {

@@ -22,6 +22,8 @@ const el = {
   foes: document.getElementById('st-foes'),
   banner: document.getElementById('banner'),
   endTurn: document.getElementById('end-turn'),
+  turn: document.getElementById('turn-banner'),
+  trait: document.getElementById('card-trait'),
 };
 
 const seed = seedFromQuery(location.search, 7);
@@ -38,6 +40,7 @@ let frozen = false;
 let turn = { moved: false, acted: false };
 let pending = null;
 let startedAt = 0;
+let shake = 0;
 
 function selected() {
   return game.units.find((u) => u.id === selectedId && u.alive) ?? null;
@@ -46,6 +49,16 @@ function selected() {
 function syncHud() {
   const state = game.state();
   el.round.textContent = `Round ${state.round}`;
+  const acting = game.activeUnit;
+  if (el.turn) {
+    if (game.finished) {
+      el.turn.textContent = game.outcome.result === 'win' ? 'The field is yours' : 'The line is broken';
+      el.turn.className = game.outcome.result === 'win' ? '' : 'rust';
+    } else if (acting) {
+      el.turn.textContent = `${acting.isPlayer ? 'Your turn' : 'Rust turn'} — ${acting.name}`;
+      el.turn.className = acting.isPlayer ? '' : 'rust';
+    }
+  }
   el.queue.replaceChildren(
     ...state.order.map((entry) => {
       const li = document.createElement('li');
@@ -64,6 +77,7 @@ function syncHud() {
     el.move.textContent = String(unit.move);
     el.range.textContent = String(unit.range);
     el.damage.textContent = unit.mend ? `${unit.damage} (mends ${unit.mend})` : String(unit.damage);
+    if (el.trait) el.trait.textContent = unit.blurb ?? '';
   }
   el.alive.textContent = `${state.line} / ${game.units.filter((u) => u.isPlayer).length}`;
   el.foes.textContent = `${state.foes} / ${game.units.filter((u) => !u.isPlayer).length}`;
@@ -93,7 +107,8 @@ function highlights() {
 function drawFrame(now) {
   const time = frozen ? 0 : now - startedAt;
   const { reach, targets } = highlights();
-  draw(ctx, game, { time, hover, reach, targets, particles, floaters, selected: selected() });
+  const jitter = frozen || shake < 0.25 ? null : { x: (rng() - 0.5) * shake, y: (rng() - 0.5) * shake };
+  draw(ctx, game, { time, hover, reach, targets, particles, floaters, selected: selected(), shake: jitter });
 }
 
 function loop(now) {
@@ -102,6 +117,7 @@ function loop(now) {
   loop.last = now;
   stepParticles(particles, dt);
   stepFloaters(floaters, dt);
+  shake *= 0.86;
   drawFrame(now);
   requestAnimationFrame(loop);
 }
@@ -120,6 +136,7 @@ function enemiesAct() {
     if (hit) {
       sfx.hit();
       spawnBurst(particles, target.x * TILE + TILE / 2, target.y * TILE + TILE / 2, target.color, rng, 10);
+      shake = 6;
       pushFloater(floaters, target.x * TILE + TILE / 2, target.y * TILE + TILE / 2 - 12, `-${hit.damage}`, '#ff9d90');
       if (hit.killed) sfx.fall();
     }
@@ -189,6 +206,7 @@ function onCanvasClick(event) {
       if (healed) {
         turn.acted = true;
         sfx.mend();
+        shake = 2;
         pushFloater(floaters, occupant.x * TILE + TILE / 2, occupant.y * TILE + TILE / 2 - 12, `+${healed.healed}`, '#a8f0b6');
         syncHud();
         finishTurn();
@@ -207,6 +225,7 @@ function onCanvasClick(event) {
         turn.acted = true;
         sfx.hit();
         spawnBurst(particles, occupant.x * TILE + TILE / 2, occupant.y * TILE + TILE / 2, occupant.color, rng, 14);
+        shake = 8;
         pushFloater(floaters, occupant.x * TILE + TILE / 2, occupant.y * TILE + TILE / 2 - 12, `-${hit.damage}`, '#ffd9a8');
         if (hit.killed) sfx.fall();
         syncHud();
